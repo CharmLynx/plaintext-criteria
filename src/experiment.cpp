@@ -8,6 +8,7 @@
 #include "criteria/structural.hpp"
 #include "compression.hpp"
 #include "sampler.hpp"
+#include "ngram_stats.hpp"
 
 #include <iostream>
 #include <sstream>
@@ -77,7 +78,16 @@ vector<int> forbidden_sizes(int l) {
     return {1, 2, 3, 5, 10, 20, 50, 100, 150, 200, 300, 400, 500, 600, 700};
 }
 
-vector<CriterionSpec> all_criteria(const LanguageModel& model, mt19937& rng) {
+double expected_entropy(const vector<int>& corpus, int L, int l, int N, mt19937& rng) {
+    vector<vector<int>> samples = sample_texts(corpus, L, N, rng);
+    double sum = 0;
+    for (const vector<int>& t : samples) {
+        sum += entropy(to_frequencies(count_ngrams(t, l)), l);
+    }
+    return sum / N;
+}
+
+vector<CriterionSpec> all_criteria(const LanguageModel& model, const vector<int>& train, mt19937& rng) {
     vector<CriterionSpec> specs;
 
     specs.push_back({"1.0", [&model](int l, int L) {
@@ -133,10 +143,10 @@ vector<CriterionSpec> all_criteria(const LanguageModel& model, mt19937& rng) {
         return result;
     }});
 
-    specs.push_back({"3.0", [&model](int l, int L) {
+    specs.push_back({"3.0", [&train, &rng](int l, int L) {
         vector<Candidate> result;
-        double H = model_entropy(model, l);
-        for (double k_H : {0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0}) {
+        double H = expected_entropy(train, L, l, 1000, rng);
+        for (double k_H : {0.01, 0.02, 0.03, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0}) {
             result.push_back({"k_H=" + num(k_H),
                 [l, H, k_H](const vector<int>& t) {
                     return criterion_3_0(t, l, H, k_H);
@@ -182,6 +192,7 @@ vector<CriterionSpec> all_criteria(const LanguageModel& model, mt19937& rng) {
 }
 
 vector<ResultRow> run_experiment(const vector<int>& test,
+                                 const vector<int>& train,
                                  const LanguageModel& model,
                                  const vector<int>& lengths,
                                  const vector<int>& counts,
@@ -191,7 +202,7 @@ vector<ResultRow> run_experiment(const vector<int>& test,
     mt19937 criteria_rng(3);
 
     vector<Distortion> distortions = all_distortions();
-    vector<CriterionSpec> specs = all_criteria(model, criteria_rng);
+    vector<CriterionSpec> specs = all_criteria(model, train, criteria_rng);
     vector<ResultRow> rows;
 
     for (size_t i = 0; i < lengths.size(); i++) {

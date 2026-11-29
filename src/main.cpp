@@ -34,10 +34,10 @@ int main() {
     stats << "I1 = " << coincidence_index(count_ngrams(train, 1)) << endl;
     stats << "I2 = " << coincidence_index(count_ngrams(train, 2)) << endl;
 
-    vector<ResultRow> rows = run_experiment(test, model,
+    vector<ResultRow> rows = run_experiment(test, train, model,
                                             {10, 100, 1000, 10000},
                                             {10000, 10000, 10000, 1000},
-                                            {1000, 1000, 1000, 200});
+                                            {10000, 10000, 10000, 1000});
     write_error_tables("output", rows, all_distortions());
 
     mt19937 rng(5);

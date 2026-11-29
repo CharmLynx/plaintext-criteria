@@ -36,7 +36,7 @@ struct CriterionSpec {
     std::function<std::vector<Candidate>(int l, int L)> candidates;
 };
 
-std::vector<CriterionSpec> all_criteria(const LanguageModel& model, std::mt19937& rng);
+std::vector<CriterionSpec> all_criteria(const LanguageModel& model, const std::vector<int>& train, std::mt19937& rng);
 
 struct ResultRow {
     int L;
@@ -47,6 +47,7 @@ struct ResultRow {
 };
 
 std::vector<ResultRow> run_experiment(const std::vector<int>& test,
+                                      const std::vector<int>& train,
                                       const LanguageModel& model,
                                       const std::vector<int>& lengths,
                                       const std::vector<int>& counts,
