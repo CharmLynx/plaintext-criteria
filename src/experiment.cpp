@@ -13,6 +13,7 @@
 #include <iostream>
 #include <sstream>
 #include <algorithm>
+#include <map>
 
 using namespace std;
 
@@ -146,6 +147,7 @@ vector<CriterionSpec> all_criteria(const LanguageModel& model, const vector<int>
     specs.push_back({"3.0", [&train, &rng](int l, int L) {
         vector<Candidate> result;
         double H = expected_entropy(train, L, l, 1000, rng);
+        //cout << "expected H, L = " << L << ", l = " << l << ": " << H << "\n";
         for (double k_H : {0.01, 0.02, 0.03, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0}) {
             result.push_back({"k_H=" + num(k_H),
                 [l, H, k_H](const vector<int>& t) {
@@ -171,11 +173,16 @@ vector<CriterionSpec> all_criteria(const LanguageModel& model, const vector<int>
         return result;
     }});
 
-    specs.push_back({"structural", [&rng](int l, int L) {
+    specs.push_back({"structural", [&rng, cache = map<int, double>()](int l, int L) mutable {
         vector<Candidate> result;
-        int random_size = compressed_size(uniform_sequence(L, 1, rng));
+        if (cache.count(L) == 0) {
+            double sum = 0;
+            for (int i = 0; i < 100; i++) sum += compressed_size(uniform_sequence(L, 1, rng));
+            cache[L] = sum / 100;
+        }
+        double random_size = cache[L];
         for (double k_low : {0.0, 0.3, 0.5, 0.6, 0.7, 0.8}) {
-            for (double k_high : {0.8, 0.85, 0.9, 0.95, 1.0, 1.05, 1.1, 1.2}) {
+            for (double k_high : {0.8, 0.85, 0.9, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0, 1.01, 1.02, 1.05, 1.1, 1.2}) {
                 if (k_low >= k_high) {
                     continue;
                 }
